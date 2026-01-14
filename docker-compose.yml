@@ -1,0 +1,101 @@
+# docker-compose.yml
+#
+# Selenium Grid Configuration with Hub and Multiple Browser Nodes
+# Configured for optimal performance and scalability
+#
+# Author: Alejandro Lafourcade
+
+version: '3.8'
+
+services:
+  # Selenium Hub - Central coordination point for the grid
+  selenium-hub:
+    image: selenium/hub:4.23.0
+    container_name: selenium-hub
+    platform: linux/amd64
+    ports:
+      - "4442:4442"   # Event bus publish port
+      - "4443:4443"   # Event bus subscribe port
+      - "4444:4444"   # Hub UI and WebDriver port
+    environment:
+      - SE_SESSION_REQUEST_TIMEOUT=300
+      - SE_SESSION_RETRY_INTERVAL=5
+      - SE_NODE_MAX_SESSIONS=5
+      - SE_NODE_SESSION_TIMEOUT=300
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:4444/wd/hub/status"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - selenium-grid
+
+  # Chrome Node - Primary browser for testing
+  selenium-chrome:
+    image: selenium/node-chrome:4.23.0
+    container_name: selenium-chrome
+    platform: linux/amd64
+    shm_size: 2gb
+    depends_on:
+      selenium-hub:
+        condition: service_healthy
+    environment:
+      - SE_EVENT_BUS_HOST=selenium-hub
+      - SE_EVENT_BUS_PUBLISH_PORT=4442
+      - SE_EVENT_BUS_SUBSCRIBE_PORT=4443
+      - SE_NODE_MAX_SESSIONS=3
+      - SE_NODE_SESSION_TIMEOUT=300
+      - SE_NODE_OVERRIDE_MAX_SESSIONS=true
+      - SE_SCREEN_WIDTH=1920
+      - SE_SCREEN_HEIGHT=1080
+      - SE_VNC_NO_PASSWORD=1
+    ports:
+      - "5900:5900"   # VNC port for debugging (optional)
+      - "7900:7900"   # noVNC web interface (optional)
+    networks:
+      - selenium-grid
+    volumes:
+      - /dev/shm:/dev/shm
+
+  # Firefox Node - Additional browser for cross-browser testing
+  selenium-firefox:
+    image: selenium/node-firefox:4.23.0
+    container_name: selenium-firefox
+    platform: linux/amd64
+    shm_size: 2gb
+    depends_on:
+      selenium-hub:
+        condition: service_healthy
+    environment:
+      - SE_EVENT_BUS_HOST=selenium-hub
+      - SE_EVENT_BUS_PUBLISH_PORT=4442
+      - SE_EVENT_BUS_SUBSCRIBE_PORT=4443
+      - SE_NODE_MAX_SESSIONS=3
+      - SE_NODE_SESSION_TIMEOUT=300
+      - SE_NODE_OVERRIDE_MAX_SESSIONS=true
+      - SE_SCREEN_WIDTH=1920
+      - SE_SCREEN_HEIGHT=1080
+      - SE_VNC_NO_PASSWORD=1
+    ports:
+      - "5901:5900"   # VNC port for debugging (optional)
+      - "7901:7900"   # noVNC web interface (optional)
+    networks:
+      - selenium-grid
+    volumes:
+      - /dev/shm:/dev/shm
+
+networks:
+  selenium-grid:
+    driver: bridge
+
+# Usage Instructions:
+# ------------------
+# Start the grid:    docker-compose up -d
+# View status:       docker-compose ps
+# View logs:         docker-compose logs -f
+# Stop the grid:     docker-compose down
+# Remove volumes:    docker-compose down -v
+#
+# Grid UI available at: http://localhost:4444
+# Chrome VNC:           http://localhost:7900
+# Firefox VNC:          http://localhost:7901
